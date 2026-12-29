@@ -41,7 +41,7 @@ public class DefaultTokenPainter implements TokenPainter {
 	private char[] tabBuf;
 
 
-	DefaultTokenPainter() {
+	public DefaultTokenPainter() { // DBVIS-5813 Make public
 		bgRect = new Rectangle2D.Float();
 		tabLine = new Line2D.Double();
 	}
@@ -294,8 +294,9 @@ public class DefaultTokenPainter implements TokenPainter {
 			endX++;
 		}
 		while (x0<endX) {
-			float y1 = y0;
-			float y2 = y0 + host.getLineHeight();
+			// DBVIS-12497: use doubles since float may have too little precision
+			double y1 = y0;
+			double y2 = y0 + host.getLineHeight();
 			while (y1<y2) {
 				tabLine.setLine(x0, y1, x0, y1);
 				g.draw(tabLine);

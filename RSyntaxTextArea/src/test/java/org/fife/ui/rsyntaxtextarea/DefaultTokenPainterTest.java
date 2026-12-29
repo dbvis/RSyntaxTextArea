@@ -6,6 +6,7 @@ package org.fife.ui.rsyntaxtextarea;
 
 import java.awt.*;
 import java.awt.geom.Rectangle2D;
+import java.time.Duration;
 import javax.swing.text.TabExpander;
 
 import org.fife.ui.SwingRunnerExtension;
@@ -37,6 +38,20 @@ class DefaultTokenPainterTest extends AbstractRSyntaxTextAreaTest {
 		textArea.setAntiAliasingEnabled(false); // Needed to create font metrics cache
 		g2d  = createTestGraphics();
 		e = (x, tabOffset) -> x + 50;
+	}
+
+
+	/**
+	 * Far enough down in a document, adding 2 to a float no longer changes it.
+	 */
+	@Test
+	void testPaintTabLines_farDownInDocument_terminates() {
+		char[] chars = "        ".toCharArray();
+		Token t = new TokenImpl(chars, 0, chars.length - 1, 0, TokenTypes.WHITESPACE, 0);
+		DefaultTokenPainter dtp = new DefaultTokenPainter();
+
+		Assertions.assertTimeoutPreemptively(Duration.ofSeconds(10), () ->
+			dtp.paintTabLines(t, 0, 40_000_000, 1_000, g2d, e, textArea));
 	}
 
 

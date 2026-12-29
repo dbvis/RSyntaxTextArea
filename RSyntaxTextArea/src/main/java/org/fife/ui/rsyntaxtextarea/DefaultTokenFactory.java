@@ -47,8 +47,8 @@ class DefaultTokenFactory implements TokenFactory {
 	 * Constructor.
 	 *
 	 * @param size The initial number of tokens in this factory.
-	 * @param increment How many tokens to increment by when the stack gets
-	 *        empty.
+	 * @param increment The least number of tokens to increment by when the
+	 *        stack gets empty.
 	 */
 	DefaultTokenFactory(int size, int increment) {
 
@@ -70,6 +70,8 @@ class DefaultTokenFactory implements TokenFactory {
 	 * request is made and no more tokens are available.
 	 */
 	private void augmentTokenList() {
+		// DBVIS-10096 Grow by at least doubling, a small fixed step is slow for lines with many tokens
+		int increment = Math.max(this.increment, size);
 		TokenImpl[] temp = new TokenImpl[size + increment];
 		System.arraycopy(tokenList,0, temp,0, size);
 		size += increment;

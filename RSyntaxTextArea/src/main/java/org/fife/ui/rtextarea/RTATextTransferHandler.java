@@ -36,11 +36,13 @@ import javax.swing.text.Position;
 @SuppressWarnings("deprecation")
 public class RTATextTransferHandler extends TransferHandler {
 
-	private JTextComponent exportComp;
-	private boolean shouldRemove;
+	// DBVIS-10977 -> protected instance variables for subclass to override method exportDone
+	protected JTextComponent exportComp;
+	protected boolean shouldRemove;
 	private int p0;
 	private int p1;
-	private boolean withinSameComponent;
+	protected boolean withinSameComponent;
+	private boolean importAtomicEditOpen;
 
 
 	/**
@@ -175,6 +177,7 @@ public class RTATextTransferHandler extends TransferHandler {
 
 		if (withinSameComponent) {
 			((RTextArea)c).beginAtomicEdit();
+			importAtomicEditOpen = true;
 		}
 
 		if (lastWasCR) {
@@ -242,15 +245,32 @@ public class RTATextTransferHandler extends TransferHandler {
 		if (shouldRemove && action == MOVE) {
 			TextTransferable t = (TextTransferable)data;
 			t.removeText();
-			if (withinSameComponent) {
-				((RTextArea)source).endAtomicEdit();
-				withinSameComponent = false;
-			}
 		}
+		endImportAtomicEdit(source);
 		exportComp = null;
 		if (data instanceof TextTransferable) {
 			ClipboardHistory.get().add(((TextTransferable)data).getPlainData());
 		}
+	}
+
+
+	/**
+	 * Ends the atomic edit that a drop into the component the text was
+	 * dragged from begins, so that the drop and the removal of the dragged
+	 * text undo as one edit.  It must end whatever the drop action was: a copy
+	 * removes nothing but still began it, and an atomic edit left open makes
+	 * every later edit in the text area part of it.
+	 *
+	 * DBVIS-13867 -> protected for subclass overriding method exportDone
+	 *
+	 * @param source The component that was the source of the data.
+	 */
+	protected void endImportAtomicEdit(JComponent source) {
+		if (importAtomicEditOpen) {
+			importAtomicEditOpen = false;
+			((RTextArea)source).endAtomicEdit();
+		}
+		withinSameComponent = false;
 	}
 
 
@@ -322,8 +342,9 @@ public class RTATextTransferHandler extends TransferHandler {
 
 	/**
 	 * A possible implementation of the Transferable interface for RTextAreas.
+	 * DBVIS-10977 -> protected for subclass to override method exportDone
 	 */
-	static class TextTransferable implements Transferable {
+	protected static class TextTransferable implements Transferable {
 
 		private Position p0;
 		private Position p1;
@@ -347,8 +368,9 @@ public class RTATextTransferHandler extends TransferHandler {
 
 		/**
 		 * Fetch the data in a text/plain format.
+		 * DBVIS-10977 -> public for subclass to override method exportDone
 		 */
-		protected String getPlainData() {
+		public String getPlainData() {
 			return plainData;
 		}
 

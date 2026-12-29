@@ -72,17 +72,17 @@ public class ConfigurableCaret extends DefaultCaret {
 	/**
 	 * The offset into the document where selection started.
 	 */
-	private int selectionStart;
+	protected int selectionStart; // DBVIS-8666 Open to subclass
 
 	/**
 	 * The offset into the document where selection ended.
 	 */
-	private int selectionEnd;
+	protected int selectionEnd; // DBVIS-8666 Open to subclass
 
 	/**
 	 * Defines the current selection behavior.
 	 */
-	private SelectionType selectionType;
+	protected SelectionType selectionType; // DBVIS-8666 Open to subclass
 
 	/**
 	 * Creates the caret using {@link CaretStyle#THICK_VERTICAL_LINE_STYLE}.
@@ -541,7 +541,7 @@ public class ConfigurableCaret extends DefaultCaret {
 	}
 
 
-	private void select(int mark, int dot) {
+	protected void select(int mark, int dot) { // DBVIS-8666 Open to subclass
 		if (mark != getMark()) {
 			setDot(mark);
 		}

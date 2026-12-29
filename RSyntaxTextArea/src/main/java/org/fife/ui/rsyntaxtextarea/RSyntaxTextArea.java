@@ -15,6 +15,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.ResourceBundle;
 import javax.swing.*;
 import javax.swing.event.CaretEvent;
@@ -1847,8 +1848,7 @@ public class RSyntaxTextArea extends RTextArea implements SyntaxConstants {
 				// Document offset MUST be correct to prevent exceptions
 				// in getTokenListFor()
 				int docOffs = map.getElement(line).getEndOffset()-1;
-				t = new TokenImpl(new char[] { '\n' }, 0,0, docOffs,
-								TokenTypes.WHITESPACE, 0);
+				t = createEndOfLineToken(docOffs, lastToken); // DBVIS-8381
 				lastToken.setNextToken(t);
 				lastToken = t;
 			}
@@ -1883,6 +1883,20 @@ public class RSyntaxTextArea extends RTextArea implements SyntaxConstants {
 
 		return tokenList;
 
+	}
+
+
+	/**
+	 * DBVIS-8381 Extracted to allow subclasses to override for supporting
+	 * embedded languages, where the end-of-line token may be of a different
+	 * type.
+	 *
+	 * @param startOffset The offset of the line's end in the document.
+	 * @param lastToken The last token on the line.
+	 * @return A token for the line's end.
+	 */
+	protected TokenImpl createEndOfLineToken(int startOffset, TokenImpl lastToken) {
+		return new TokenImpl(new char[] { '\n' }, 0,0, startOffset, TokenTypes.WHITESPACE, 0);
 	}
 
 
@@ -3113,6 +3127,41 @@ public class RSyntaxTextArea extends RTextArea implements SyntaxConstants {
 			RSyntaxDocument doc = (RSyntaxDocument)getDocument();
 			if (!styleKey.equals(doc.getSyntaxStyle())) {
 				((RSyntaxDocument)getDocument()).setSyntaxStyle(styleKey);
+			}
+
+			firePropertyChange(SYNTAX_STYLE_PROPERTY, oldStyle, styleKey);
+			setActiveLineRange(-1, -1);
+		}
+
+	}
+
+
+	/**
+	 * DBVIS-9420 Sets what type of syntax highlighting this editor is doing
+	 * using a specific {@link TokenMaker}.  This method fires a property change
+	 * of type {@link #SYNTAX_STYLE_PROPERTY}.  You should call this method if
+	 * you've created a custom token maker for a language not normally supported
+	 * by <code>RSyntaxTextArea</code>.
+	 *
+	 * @param tokenMaker The new token maker to use.
+	 * @param styleKey The new style to use, such as
+	 *        {@link SyntaxConstants#SYNTAX_STYLE_JAVA}.
+	 * @see #setSyntaxEditingStyle(String)
+	 * @see RSyntaxDocument#setSyntaxStyle(TokenMaker, String)
+	 * @see SyntaxConstants
+	 */
+	public void setSyntaxEditingStyle(TokenMaker tokenMaker, String styleKey) {
+		if (styleKey==null) {
+			styleKey = SYNTAX_STYLE_NONE;
+		}
+		if (!styleKey.equals(syntaxStyleKey)) {
+
+			String oldStyle = syntaxStyleKey;
+			syntaxStyleKey = styleKey;
+
+			RSyntaxDocument doc = (RSyntaxDocument)getDocument();
+			if (!(styleKey.equals(doc.getSyntaxStyle()) && Objects.equals(tokenMaker, doc.getTokenMaker()))) {
+				doc.setSyntaxStyle(tokenMaker, styleKey);
 			}
 
 			firePropertyChange(SYNTAX_STYLE_PROPERTY, oldStyle, styleKey);
