@@ -135,7 +135,7 @@ public class SyntaxView extends View implements TabExpander,
 			Rectangle2D area0 = lineToRect(a, line0);
 			Rectangle2D area1 = lineToRect(a, line1);
 			if ((area0 != null) && (area1 != null)) {
-				Rectangle2D dmg = new Rectangle2D.Float();
+				Rectangle2D dmg = new Rectangle2D.Double();
 				Rectangle2D.union(area0, area1, dmg); // damage.
 				host.repaint((int) dmg.getX(), (int) dmg.getY(), (int) dmg.getWidth(), (int) dmg.getHeight());
 			}
@@ -622,8 +622,9 @@ public class SyntaxView extends View implements TabExpander,
 				int hiddenCount = fm.getHiddenLineCountAbove(line);
 				line -= hiddenCount;
 			}
-			r = new Rectangle2D.Float((float) alloc.getX(), (float) (alloc.getY() + line*lineHeight),
-				(float) alloc.getWidth(), lineHeight);
+			// Not a Rectangle2D.Float, which would round y far down in large files
+			r = new Rectangle2D.Double(alloc.getX(), alloc.getY() + line*lineHeight,
+				alloc.getWidth(), lineHeight);
 		}
 		return r;
 	}
@@ -851,13 +852,19 @@ public class SyntaxView extends View implements TabExpander,
 			h.paintLayeredHighlights(g2d, startOffset, endOffset,
 								a, host, this);
 
-			// Paint a line of text.
+			// Paint a line of text.  Token painters take a float y, which would
+			// be rounded far down in large files, so move the origin to the line.
+			// Move it an even distance, since tab lines are only painted on even
+			// y-pixels
+			int originY = y & ~1;
+			g2d.translate(0, originY);
 			if (!inSelection) {
-				drawLine(painter, token, g2d, x,y);
+				drawLine(painter, token, g2d, x,y-originY);
 			}
 			else {
-				drawLineWithSelection(painter,token,g2d, x,y, selStart, selEnd);
+				drawLineWithSelection(painter,token,g2d, x,y-originY, selStart, selEnd);
 			}
+			g2d.translate(0, -originY);
 
 			// Paint parser highlights (typically squiggle-underlines) after
 			// text and selection
