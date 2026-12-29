@@ -32,6 +32,12 @@ import org.junit.jupiter.params.provider.ValueSource;
 @ExtendWith(SwingRunnerExtension.class)
 class SyntaxViewTest extends AbstractRSyntaxTextAreaTest {
 
+	/**
+	 * The y-coordinate of a view far down in a large file.  A float can only
+	 * represent every 8th pixel here.
+	 */
+	private static final int FAR_DOWN = 95_000_003;
+
 
 	@Test
 	void testGetNextVisualPositionFrom_north_onFirstLine() throws BadLocationException {
@@ -269,6 +275,123 @@ class SyntaxViewTest extends AbstractRSyntaxTextAreaTest {
 
 		SyntaxView view = (SyntaxView) textArea.getUI().getRootView(textArea).getView(0);
 		view.paint(createTestGraphics(80, 400), new Rectangle(0, 0, 80, 400));
+	}
+
+
+	@ParameterizedTest
+	@CsvSource({ "0, false", "1, false", "2, false", "0, true", "1, true", "2, true" })
+	void testPaint_farDownInFile_paintedAsAtTheTop(int linesAbove, boolean selection) {
+
+		RSyntaxTextArea textArea = createTextArea(SyntaxConstants.SYNTAX_STYLE_NONE,
+			"one\ntwo\nthree\nfour");
+		if (selection) {
+			int start = textArea.getText().indexOf("three");
+			textArea.select(start + 1, start + 3);
+		}
+
+		BufferedImage expected = paintLine(textArea, 2, 0, 0);
+		Assertions.assertTrue(countPixels(expected, Color.WHITE) < getPixels(expected).length);
+		BufferedImage actual = paintLine(textArea, 2, FAR_DOWN, linesAbove);
+		Assertions.assertArrayEquals(getPixels(expected), getPixels(actual));
+	}
+
+
+	/**
+	 * Paints a view, and returns what one of its lines looks like.
+	 *
+	 * @param textArea The text area.
+	 * @param line The line to return.
+	 * @param viewY The y-coordinate of the view.
+	 * @param linesAbove How many lines above {@code line} the clip starts.
+	 * @return The painted line.
+	 */
+	private static BufferedImage paintLine(RSyntaxTextArea textArea, int line, int viewY,
+			int linesAbove) {
+		int lineHeight = textArea.getLineHeight();
+		int lineY = viewY + line * lineHeight;
+		BufferedImage image = new BufferedImage(80, lineHeight, BufferedImage.TYPE_INT_RGB);
+		Graphics2D g = image.createGraphics();
+		try {
+			g.setColor(Color.WHITE);
+			g.fillRect(0, 0, 80, lineHeight);
+			g.translate(0, -lineY);
+			g.setClip(0, lineY - linesAbove * lineHeight, 80, (linesAbove + 1) * lineHeight);
+			getView(textArea).paint(g,
+				new Rectangle(0, viewY, 80, textArea.getLineCount() * lineHeight));
+		} finally {
+			g.dispose();
+		}
+		return image;
+	}
+
+
+	private static int[] getPixels(BufferedImage image) {
+		return image.getRGB(0, 0, image.getWidth(), image.getHeight(), null, 0, image.getWidth());
+	}
+
+
+	/**
+	 * Tab lines are dotted.  The dots of adjacent lines only line up if they're
+	 * all on even pixels, whether a line's own y-coordinate is even or odd.
+	 */
+	@ParameterizedTest
+	@ValueSource(ints = { 0, 1 })
+	void testPaint_tabLinesOnlyOnEvenPixels(int viewY) {
+
+		RSyntaxTextArea textArea = createTextArea(SyntaxConstants.SYNTAX_STYLE_NONE,
+			"\t\t\tone\n\t\t\ttwo");
+		textArea.setTabLineColor(Color.GREEN);
+
+		int height = 2 * textArea.getLineHeight();
+		BufferedImage image = new BufferedImage(200, viewY + height, BufferedImage.TYPE_INT_RGB);
+		Graphics2D g = image.createGraphics();
+		try {
+			g.setClip(0, 0, image.getWidth(), image.getHeight());
+			getView(textArea).paint(g,
+				new Rectangle(textArea.getMargin().left, viewY, 200, height));
+		} finally {
+			g.dispose();
+		}
+
+		Assertions.assertTrue(countPixels(image, Color.GREEN) > 0);
+		for (int y = 1; y < image.getHeight(); y += 2) {
+			for (int x = 0; x < image.getWidth(); x++) {
+				Assertions.assertNotEquals(Color.GREEN.getRGB(), image.getRGB(x, y),
+					"Tab line at " + x + "," + y);
+			}
+		}
+	}
+
+
+	@Test
+	void testModelToView_farDownInFile() throws BadLocationException {
+
+		RSyntaxTextArea textArea = createTextArea(SyntaxConstants.SYNTAX_STYLE_NONE,
+			"one\ntwo\nthree");
+
+		Shape shape = getView(textArea).modelToView(textArea.getLineStartOffset(2),
+			new Rectangle(0, FAR_DOWN, 80, 400), Position.Bias.Forward);
+		Assertions.assertEquals(FAR_DOWN + 2 * textArea.getLineHeight(),
+			shape.getBounds2D().getY());
+	}
+
+
+	@Test
+	void testDamageLineRange_farDownInFile() {
+
+		RSyntaxTextArea textArea = createTextArea(SyntaxConstants.SYNTAX_STYLE_NONE,
+			"one\ntwo\nthree");
+		Rectangle damaged = new Rectangle();
+		JPanel host = new JPanel() {
+			@Override
+			public void repaint(int x, int y, int width, int height) {
+				damaged.setBounds(x, y, width, height);
+			}
+		};
+
+		getView(textArea).damageLineRange(1, 2, new Rectangle(0, FAR_DOWN, 80, 400), host);
+		int lineHeight = textArea.getLineHeight();
+		Assertions.assertEquals(new Rectangle(0, FAR_DOWN + lineHeight, 80, 2 * lineHeight), damaged);
 	}
 
 
