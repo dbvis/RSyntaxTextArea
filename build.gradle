@@ -113,3 +113,5 @@ nexusPublishing {
         }
     }
 }
+
+apply from: 'copy_to_dbvis.gradle' // DBVIS-8070
