@@ -902,6 +902,12 @@ public class SQLTokenMaker extends AbstractJFlexTokenMaker {
 
 
 	@Override
+	public String getBracketPairs() { // DBVIS-10194
+		return "()";
+	}
+
+
+	@Override
 	public String[] getLineCommentStartAndEnd(int languageIndex) {
 		return new String[] { "--", null };
 	}

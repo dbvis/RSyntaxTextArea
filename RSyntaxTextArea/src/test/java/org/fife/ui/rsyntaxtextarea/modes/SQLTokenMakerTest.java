@@ -34,6 +34,12 @@ class SQLTokenMakerTest extends AbstractJFlexTokenMakerTest {
 
 
 	@Test
+	void testGetBracketPairs() {
+		Assertions.assertEquals("()", createTokenMaker().getBracketPairs());
+	}
+
+
+	@Test
 	void testCharLiterals() {
 		assertAllTokensOfType(TokenTypes.LITERAL_CHAR,
 			"'a'",

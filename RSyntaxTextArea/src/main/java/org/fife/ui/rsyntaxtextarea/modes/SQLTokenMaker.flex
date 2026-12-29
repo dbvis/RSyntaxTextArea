@@ -112,6 +112,12 @@ import org.fife.ui.rsyntaxtextarea.*;
 
 
 	@Override
+	public String getBracketPairs() { // DBVIS-10194
+		return "()";
+	}
+
+
+	@Override
 	public String[] getLineCommentStartAndEnd(int languageIndex) {
 		return new String[] { "--", null };
 	}
